@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="超频模式">
+  <!-- Overclock: a tachometer whose needle sits past the marked redline. -->
+  <path d="M6 22A12 12 0 0 1 24 11.61" fill="none" stroke="#3f5f7f" stroke-width="3" stroke-linecap="round"/>
+  <path d="M24 11.61A12 12 0 0 1 30 22" fill="none" stroke="#d9480f" stroke-width="3" stroke-linecap="round"/>
+  <path d="M18 22L23.2 14.6" fill="none" stroke="#1f2933" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="18" cy="22" r="2.6" fill="#1f2933"/>
+  <circle cx="18" cy="22" r="1.1" fill="#f7f9fa"/>
+</svg>

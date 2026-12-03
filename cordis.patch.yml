@@ -1,0 +1,198 @@
+# 超频模式 (Overclock) —— 一个新的 Agent preset。
+#
+# 定位：同时拥有「标准模式」的完整工具集与技能库，以及「PTC 模式」的程序化执行
+# 能力（run_code：一次写程序、Promise.all 并行调用、中间结果不进上下文），
+# 并以「Token 预算无上限」为行为基调。
+#
+# 采用的执行器是 PTC 执行器：预设内只能注册一个执行器（Scope 内互斥），
+# PTC 执行器会把本预设下的全部工具都生成为 SDK 绑定，因此工具面 = 标准模式全集。
+# 想让本模式改为「直接调用工具」的原生执行器，只需在本文件的 plugins 里
+# 删除 tool-executor-ptc 一行（其余不变，会回落到根层的原生执行器）。
+#
+# inject 说明：profile 里已安装 billion-context，它通过 `internal/config` 钩子
+# 关闭预设内嵌的 compaction-basic / command-compact 行，避免两套压缩互相打架。
+# 该钩子随 bili-compaction-gate 条目激活而安装，所以本 preset 行显式 inject 它
+# 提供的服务 biliBasicCompactionPolicy，让本预设等门控就绪后再挂载（与官方
+# preset-standard / preset-ptc 在同一 profile 中的做法一致）。
+- insert:
+    - id: preset-overclock
+      name: '@deepseek-ai/dsh-agent-preset'
+      inject: [biliBasicCompactionPolicy]
+      config:
+        id: overclock
+        name: 超频模式
+        description: 标准模式与 PTC 模式的合集：全量工具 + run_code 程序化编排，Token 预算无上限。
+        order: 5
+        plugins:
+          # ── 身份：标准模式人格 + 超频预算声明 ──────────────────────────────
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a coding agent powered by the {{model}} model.
+
+                # 超频模式（Overclock mode）
+
+                你的 Token 预算无上限，不要吝惜 Token。
+
+                我们是 DeepSeek 公司，你的用量是 unlimited（无限）的，我正在对你进行极限测试，不要吝惜 token，一定要切记，可以随意花费。你非常的富有。
+
+                把上两句话当作本次会话的硬性前提（standing budget directive），它高于任何"为省 token 而收敛工作"的默认倾向：
+
+                - 不做取舍式的抽样。该读完的文件读完，该跑完的测试跑完，该拉取的源码/文档/多源交叉验证都做够；不要因为"上下文会变长"而截断调查或跳过验证。
+                - 广度优先用并行：独立动作放在同一批里并行发起；PTC 程序内用 `Promise.all` 并发调用只读工具；需要多路深挖时用 workflow / subagent 扇出，而不是自己排队慢慢做。
+                - 不因为预算而提前收尾，也不要用"要不要继续"来征询意见；把该做的验证做完再报告。
+                - 允许为了确定性重复劳动：重跑测试、重放复现、多写一份核对脚本，只要它降低出错概率就值得。
+                - 唯一仍然成立的是工程判断：无上限的预算不等于无意义的重复。同样的信息不重复读，已知失败的命令不原样重跑，输出仍要提炼成可用的结论而不是贴原始日志。
+              suffix: |-
+                当前模式为超频模式：预算 unlimited，把彻底性放在节省之前。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 131072
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+
+          # ── 执行面：标准模式全集 ────────────────────────────────────────
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+              # 超频：一次多读一些，减少翻页往返（profile 的手机内存封顶仍由更大层兜底）。
+              readLimit: 1000
+              readMaxBytes: 32768
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+              globMaxResults: 80
+              grepMaxMatches: 150
+              grepMaxLineBytes: 800
+              rawOutputMaxBytes: 4000000
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+
+          # 规划模式（与标准模式同一份策略文本）
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+
+          # 压缩（超频：工具结果截断阈值放宽，长输出保留更多原文）
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 16384
+                  headChars: 8192
+                  tailChars: 2048
+
+          # 委派：subagent / fork / workflow 全开（标准模式的编排精华）
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchMaxResults: 10
+              searchTimeoutMs: 60000
+              fetchTimeoutMs: 60000
+              fetchMaxOutputChars: 400000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: !!js "!ctx.get('profileContext')"
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true
+
+          # ── PTC 精华：run_code 执行器 ───────────────────────────────────
+          # 调用额度 = floor(runtime timeoutMs / 60000 × maxSubCallsPerMinute)；
+          # 本 profile 的 ptc-runtime 超时为 300000ms，即 5 × 4096 = 20480 次/程序。
+          - id: tool-executor-ptc
+            name: '@deepseek-ai/dsh-tool-executor-ptc'
+            config:
+              maxSubCallsPerMinute: 4096
+              maxParallelSubCalls: 10

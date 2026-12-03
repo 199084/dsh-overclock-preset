@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "超频模式预设",
+    "description": "新增「超频模式」Agent 预设：标准模式的全部工具 + PTC 模式的 run_code 执行器，并在人格提示词里明确写入「Token 预算无上限」。在新建会话的模式列表里选择它即可。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

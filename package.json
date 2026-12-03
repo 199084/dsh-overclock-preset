@@ -1,0 +1,38 @@
+{
+  "name": "dsh-overclock-preset",
+  "version": "1.0.0",
+  "private": false,
+  "description": "DeepSeek Harness agent preset 超频模式 (Overclock): Standard mode's full tool set plus PTC mode's run_code executor, with an explicitly unlimited token budget written into its persona.",
+  "type": "module",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-preset",
+    "ptc",
+    "run-code"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/199084/dsh-overclock-preset.git"
+  },
+  "author": "199084"
+}

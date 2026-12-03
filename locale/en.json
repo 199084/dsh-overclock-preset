@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Overclock preset",
+    "description": "Adds the 超频模式 (Overclock) agent preset: standard mode's full tool set plus PTC mode's run_code executor, with an explicitly unlimited token budget written into its persona. Pick it from the preset roster when starting a session.",
+    "detail": "docs/DETAIL.md"
+  }
+}
